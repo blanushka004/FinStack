@@ -45,7 +45,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @TestPropertySource(properties = {
         "jwt.secret=test-secret-that-is-at-least-thirty-two-bytes-long",
         "jwt.access-token-expiration-ms=3600000",
-        "app.email-verification.frontend-base-url=https://finstack-demo.vercel.app"
+        "FRONTEND_BASE_URL=https://fin-stack-phi.vercel.app"
 })
 class OpenApiSecurityTest {
 
@@ -85,11 +85,11 @@ class OpenApiSecurityTest {
     @Test
     void permitsOnlyConfiguredFrontendOriginForBrowserPreflight() throws Exception {
         mockMvc.perform(options("/api/v1/accounts")
-                        .header("Origin", "https://finstack-demo.vercel.app")
+                        .header("Origin", "https://fin-stack-phi.vercel.app")
                         .header("Access-Control-Request-Method", "POST")
                         .header("Access-Control-Request-Headers", "authorization,content-type,idempotency-key"))
                 .andExpect(status().isOk())
-                .andExpect(header().string("Access-Control-Allow-Origin", "https://finstack-demo.vercel.app"));
+                .andExpect(header().string("Access-Control-Allow-Origin", "https://fin-stack-phi.vercel.app"));
         mockMvc.perform(options("/api/v1/accounts")
                         .header("Origin", "https://untrusted.example")
                         .header("Access-Control-Request-Method", "POST"))
