@@ -1,6 +1,29 @@
-# FinStack
+# FinStack | Personal Finance Workspace
 
-FinStack is a full-stack, ownership-scoped personal-finance portfolio application. The Spring Boot API provides JWT authentication, accounts and atomic transaction balances, monthly budgets, alerts, dashboard analytics, and **rule-based** fraud assessment. The React/Vite client provides the responsive workspace. This is not a banking system or a trained ML product.
+FinStack tracks accounts, transactions, budgets, and spending alerts in a React workspace backed by Spring Boot and PostgreSQL.
+
+[Open the hosted app](https://fin-stack-phi.vercel.app/) · [API and checks](#api-and-automated-checks) · [Deployment setup](#zero-cost-hosted-setup-neon--render--vercel)
+
+## Architecture
+
+```mermaid
+flowchart LR
+    UI[React workspace] --> API[Spring Boot REST API]
+    API --> DB[(PostgreSQL)]
+    API --> Rules[Rule-based risk assessment]
+    DB --> Relay[Transaction outbox relay]
+    Relay --> Kafka[Optional Kafka]
+    Kafka --> Rules
+```
+
+- **Balance integrity.** Transaction edits reverse the old balance effect and apply the new effect in one database transaction. Account locks coordinate concurrent writes.
+- **Retry safety.** Idempotency keys prevent repeated create requests from producing duplicate transactions.
+- **Event delivery.** With Kafka enabled, the transaction and its outbox event persist together. The relay retries delivery after failures.
+- **Access and schema.** JWT-based identity scopes resources to their owners, and Flyway applies incremental schema migrations.
+
+Try creating an account and recording an expense, then compare the account balance, monthly budget progress, and dashboard totals. Registration requires an email verification link.
+
+The hosted frontend uses Vercel. The deployment guide covers Render, Neon, and SMTP setup. Risk assessments use explicit rules, and the app is a portfolio demo.
 
 ## What is implemented
 
