@@ -117,7 +117,7 @@ class TransactionServiceTest {
         ));
 
         assertThat(primaryAccount.getCurrentBalance()).isEqualByComparingTo("750.00");
-        verify(transactionEventPublisher).afterCommit(any(Transaction.class), eq(TransactionEventType.TRANSACTION_CREATED));
+        verify(transactionEventPublisher).record(any(Transaction.class), eq(TransactionEventType.TRANSACTION_CREATED));
     }
 
     @Test
@@ -132,7 +132,7 @@ class TransactionServiceTest {
 
         assertThat(savings.getCurrentBalance()).isEqualByComparingTo("1000.00");
         verify(transactionRepository, never()).save(any(Transaction.class));
-        verify(transactionEventPublisher, never()).afterCommit(any(Transaction.class), any(TransactionEventType.class));
+        verify(transactionEventPublisher, never()).record(any(Transaction.class), any(TransactionEventType.class));
     }
 
     @Test

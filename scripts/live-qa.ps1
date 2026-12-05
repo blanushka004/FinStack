@@ -56,6 +56,18 @@ function CheckNonfatal($label, $actual, $expected) {
         $script:liveFailure = $true
     } else { Write-Output "PASS $label ($actual)" }
 }
+function Confirm-QaEmail($email) {
+    $inbox = Invoke-RestMethod 'http://127.0.0.1:8025/api/v1/messages' -TimeoutSec 5
+    $mail = $inbox.messages | Where-Object {
+        $_.Subject -eq 'Verify your FinStack email' -and $_.To.Address -contains $email
+    } | Select-Object -First 1
+    if (-not $mail) { throw 'Verification email missing from Mailpit. Check the local SMTP configuration.' }
+    $details = Invoke-RestMethod "http://127.0.0.1:8025/api/v1/message/$($mail.ID)" -TimeoutSec 5
+    $match = [regex]::Match($details.Text, '/verify-email\?token=([A-Za-z0-9_-]+)')
+    if (-not $match.Success) { throw 'The verification email is missing its link.' }
+    $verified = Invoke-Api 'POST' '/api/v1/auth/verify-email' @{ token = $match.Groups[1].Value } $null $null
+    Check 'verify QA email' $verified.body.verified $true
+}
 function TransactionBody($accountId, $categoryId, $type, $amount, $time, $description) {
     return @{ accountId = $accountId; categoryId = $categoryId; transactionType = $type; amount = $amount;
         merchant = $null; description = $description; paymentMethod = $null; transactionTime = $time;
@@ -65,7 +77,10 @@ function TransactionBody($accountId, $categoryId, $type, $amount, $time, $descri
 Write-Output "QA run $run (new records retained; credentials withheld)"
 $registrationA = Invoke-Api 'POST' '/api/v1/auth/register' @{ firstName = 'FinStack Live'; lastName = 'QA A'; email = $emailA; password = $password } $null $null
 Check 'register A' $registrationA.status 201
-Check 'A initially unverified without SMTP' $registrationA.body.user.emailVerified $false
+Check 'A initially unverified' $registrationA.body.emailVerified $false
+$unverifiedA = Invoke-Api 'POST' '/api/v1/auth/login' @{ email = $emailA; password = $password } $null $null
+Check 'unverified login blocked' $unverifiedA.status 403
+Confirm-QaEmail $emailA
 $loginA = Invoke-Api 'POST' '/api/v1/auth/login' @{ email = $emailA; password = $password } $null $null
 Check 'login A' $loginA.status 200
 $tokenA = $loginA.body.accessToken
@@ -149,6 +164,7 @@ EqualMoney 'analytics QA category spending' $categorySpending[0].amount 110
 
 $registrationB = Invoke-Api 'POST' '/api/v1/auth/register' @{ firstName = 'FinStack Live'; lastName = 'QA B'; email = $emailB; password = $password } $null $null
 Check 'register B' $registrationB.status 201
+Confirm-QaEmail $emailB
 $loginB = Invoke-Api 'POST' '/api/v1/auth/login' @{ email = $emailB; password = $password } $null $null
 Check 'login B' $loginB.status 200
 $tokenB = $loginB.body.accessToken

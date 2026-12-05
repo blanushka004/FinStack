@@ -8,6 +8,7 @@ function restoredUser(): User | null {
   try {
     const value: unknown = JSON.parse(localStorage.getItem('finstack_user') || 'null')
     return value && typeof value === 'object' && 'id' in value && 'email' in value
+      && 'emailVerified' in value && value.emailVerified === true
       && 'roles' in value && Array.isArray(value.roles) ? value as User : null
   } catch {
     localStorage.removeItem('finstack_user')

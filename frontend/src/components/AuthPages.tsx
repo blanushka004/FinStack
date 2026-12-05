@@ -1,32 +1,208 @@
-import { useEffect, useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
+import { isAxiosError } from 'axios'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useForm, useWatch } from 'react-hook-form'
+import { useForm, useWatch, type UseFormRegisterReturn } from 'react-hook-form'
 import { z } from 'zod'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, message } from '../lib/api'
 import { useAuth } from '../app/AuthContext'
 import type { AuthResponse } from '../types/api'
+import { AuthFrame, authButton, authInput, authLink } from './AuthFrame'
 
 const email = z.string().trim().min(1, 'Email is required.').email('Enter a valid email address.').max(255)
 const passwordRules = [
-  ['At least 8 characters', (value: string) => value.length >= 8], ['Uppercase letter', (value: string) => /[A-Z]/.test(value)],
-  ['Lowercase letter', (value: string) => /[a-z]/.test(value)], ['Number', (value: string) => /\d/.test(value)], ['Special character', (value: string) => /[^A-Za-z0-9]/.test(value)],
+  ['8–72 characters', (value: string) => value.length >= 8 && value.length <= 72],
+  ['Uppercase letter', (value: string) => /[A-Z]/.test(value)],
+  ['Lowercase letter', (value: string) => /[a-z]/.test(value)],
+  ['Number', (value: string) => /\d/.test(value)],
+  ['Special character', (value: string) => /[^A-Za-z0-9]/.test(value)],
 ] as const
-const strongPassword = z.string().min(8).max(72).refine((value) => passwordRules.every(([, test]) => test(value)), 'Use all password requirements below.')
+const credentials = z.object({ email, password: z.string().min(1, 'Password is required.').max(72) })
+const authFields = credentials.extend({
+  firstName: z.string().trim().max(100),
+  lastName: z.string().trim().max(100),
+  confirmPassword: z.string(),
+})
+const registration = authFields.superRefine((value, context) => {
+  if (!value.firstName) context.addIssue({ code: 'custom', path: ['firstName'], message: 'First name is required.' })
+  if (!value.lastName) context.addIssue({ code: 'custom', path: ['lastName'], message: 'Last name is required.' })
+  if (!passwordRules.every(([, test]) => test(value.password))) {
+    context.addIssue({ code: 'custom', path: ['password'], message: 'Meet all password requirements below.' })
+  }
+  if (value.password !== value.confirmPassword) {
+    context.addIssue({ code: 'custom', path: ['confirmPassword'], message: 'Passwords do not match.' })
+  }
+})
+const resendSchema = z.object({ email })
 
 export function EnhancedAuthPage({ register = false }: { register?: boolean }) {
-  const navigate = useNavigate(); const { login } = useAuth(); const [visible, setVisible] = useState(false); const [confirmVisible, setConfirmVisible] = useState(false)
-  const schema = register ? z.object({ firstName: z.string().trim().min(1, 'First name is required.').max(100), lastName: z.string().trim().min(1, 'Last name is required.').max(100), email, password: strongPassword, confirmPassword: z.string() }).refine((value) => value.password === value.confirmPassword, { path: ['confirmPassword'], message: 'Passwords do not match.' }) : z.object({ email, password: z.string().min(1, 'Password is required.').max(72) })
-  const form = useForm<any>({ resolver: zodResolver(schema) as any, defaultValues: { firstName: '', lastName: '', email: '', password: '', confirmPassword: '' } })
+  const navigate = useNavigate()
+  const { state } = useLocation()
+  const { login, logout } = useAuth()
+  const form = useForm<z.infer<typeof registration>>({
+    resolver: zodResolver(register ? registration : authFields),
+    defaultValues: { firstName: '', lastName: '', email: state?.email ?? '', password: '', confirmPassword: '' },
+  })
+  const { errors, isSubmitting } = form.formState
   const password = useWatch({ control: form.control, name: 'password' }) ?? ''
-  const submit = form.handleSubmit(async (values) => { try { const payload = register ? { firstName: values.firstName, lastName: values.lastName, email: values.email.trim(), password: values.password } : { email: values.email.trim(), password: values.password }; const response = await api.post<AuthResponse>(register ? '/api/v1/auth/register' : '/api/v1/auth/login', payload); login(response.data); navigate(register && !response.data.user.emailVerified ? '/verification-pending' : '/dashboard') } catch (error) { form.setError('root', { message: message(error) }) } })
-  return <main className="grid min-h-screen place-items-center bg-paper p-5"><div className="w-full max-w-md rounded-2xl border bg-white p-6 shadow-sm"><h1 className="text-3xl font-bold">FinStack</h1><p className="mt-1 text-slate-500">{register ? 'Create your finance workspace' : 'Sign in to your workspace'}</p><form onSubmit={submit} className="mt-6 space-y-4">{register && <div className="grid grid-cols-2 gap-3"><Field error={form.formState.errors.firstName?.message}><label>First name<input {...form.register('firstName')} className="mt-1 w-full rounded-lg border p-3" /></label></Field><Field error={form.formState.errors.lastName?.message}><label>Last name<input {...form.register('lastName')} className="mt-1 w-full rounded-lg border p-3" /></label></Field></div>}<Field error={form.formState.errors.email?.message}><label>Email<input type="email" autoComplete="email" {...form.register('email')} className="mt-1 w-full rounded-lg border p-3" /></label></Field><Field error={form.formState.errors.password?.message}><label>Password<PasswordInput visible={visible} setVisible={setVisible} register={form.register('password')} /></label></Field>{register && <><ul className="grid gap-1 text-xs text-slate-500">{passwordRules.map(([label, test]) => <li key={label} className={test(password) ? 'text-emerald-700' : ''}>{test(password) ? '✓' : '○'} {label}</li>)}</ul><Field error={form.formState.errors.confirmPassword?.message}><label>Confirm password<PasswordInput visible={confirmVisible} setVisible={setConfirmVisible} register={form.register('confirmPassword')} /></label></Field></>}{form.formState.errors.root && <p className="text-sm text-rose-600" role="alert">{form.formState.errors.root.message}</p>}<button disabled={form.formState.isSubmitting} className="w-full rounded-lg bg-brand p-3 font-semibold text-white disabled:opacity-50">{form.formState.isSubmitting ? 'Please wait…' : register ? 'Create account' : 'Sign in'}</button></form>{!register && <Link to="/forgot-password" className="mt-4 block text-center text-sm font-medium text-brand">Forgot password?</Link>}<Link to={register ? '/login' : '/register'} className="mt-5 block text-center text-sm font-medium text-brand">{register ? 'Already have an account? Sign in' : 'New to FinStack? Create account'}</Link></div></main>
+  const submit = form.handleSubmit(async (values) => {
+    const pending = () => {
+      logout()
+      navigate('/verification-pending', { state: { email: values.email }, replace: true })
+    }
+    try {
+      if (register) {
+        const { firstName, lastName, email, password } = values
+        await api.post('/api/v1/auth/register', { firstName, lastName, email, password })
+        pending()
+        return
+      }
+      const response = await api.post<AuthResponse>('/api/v1/auth/login', { email: values.email, password: values.password })
+      login(response.data)
+      navigate('/dashboard', { replace: true })
+    } catch (error) {
+      if (!register && isAxiosError(error) && error.response?.data?.code === 'EMAIL_VERIFICATION_REQUIRED') {
+        pending()
+        return
+      }
+      form.setError('root', { message: message(error) })
+    }
+  })
+
+  return (
+    <AuthFrame title={register ? 'Create your account' : 'Sign in'} description={register
+      ? 'Use an email address you can access. You’ll verify it before signing in.'
+      : 'Sign in to your finance workspace.'}>
+      <form onSubmit={submit} className="mt-6 space-y-4">
+        {register && <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="First name" htmlFor="firstName" error={errors.firstName?.message}>
+            <input id="firstName" autoComplete="given-name" {...form.register('firstName')} className={authInput} />
+          </Field>
+          <Field label="Last name" htmlFor="lastName" error={errors.lastName?.message}>
+            <input id="lastName" autoComplete="family-name" {...form.register('lastName')} className={authInput} />
+          </Field>
+        </div>}
+        <Field label="Email" htmlFor="email" error={errors.email?.message}>
+          <input id="email" type="email" autoComplete="email" {...form.register('email')} className={authInput} />
+        </Field>
+        <Field label="Password" htmlFor="password" error={errors.password?.message}>
+          <PasswordInput id="password" autoComplete={register ? 'new-password' : 'current-password'} binding={form.register('password')} />
+        </Field>
+        {register ? <>
+          <ul className="grid grid-cols-2 gap-1.5 text-xs text-slate-600" aria-label="Password requirements">
+            {passwordRules.map(([label, test]) => <li key={label} className={test(password) ? 'text-emerald-700' : ''}>
+              {test(password) ? '✓' : '○'} {label}
+            </li>)}
+          </ul>
+          <Field label="Confirm password" htmlFor="confirmPassword" error={errors.confirmPassword?.message}>
+            <PasswordInput id="confirmPassword" autoComplete="new-password" binding={form.register('confirmPassword')} />
+          </Field>
+        </> : <div className="text-right text-sm"><Link to="/forgot-password" className={authLink}>Forgot password?</Link></div>}
+        {errors.root && <Feedback error>{errors.root.message}</Feedback>}
+        <button disabled={isSubmitting} className={authButton}>
+          {isSubmitting ? (register ? 'Creating account…' : 'Signing in…') : (register ? 'Create account' : 'Sign in')}
+        </button>
+      </form>
+      <p className="mt-5 text-center text-sm text-slate-600">
+        {register ? 'Already have an account? ' : 'New to FinStack? '}
+        <Link to={register ? '/login' : '/register'} className={authLink}>{register ? 'Sign in' : 'Create an account'}</Link>
+      </p>
+    </AuthFrame>
+  )
 }
 
-function PasswordInput({ visible, setVisible, register }: { visible: boolean; setVisible: (visible: boolean) => void; register: ReturnType<typeof useForm>['register'] extends never ? never : any }) { return <span className="relative mt-1 block"><input type={visible ? 'text' : 'password'} autoComplete="current-password" {...register} className="w-full rounded-lg border p-3 pr-12" /><button type="button" onClick={() => setVisible(!visible)} aria-label={visible ? 'Hide password' : 'Show password'} className="absolute inset-y-0 right-0 px-3 text-slate-500">{visible ? <EyeOff size={18} /> : <Eye size={18} />}</button></span> }
-function Field({ children, error }: { children: React.ReactNode; error?: unknown }) { const text = typeof error === 'string' ? error : typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string' ? error.message : undefined; return <div className="text-sm font-medium text-slate-700">{children}{text && <p className="mt-1 text-sm font-normal text-rose-600" role="alert">{text}</p>}</div> }
+function PasswordInput({ id, autoComplete, binding }: { id: string; autoComplete: string; binding: UseFormRegisterReturn }) {
+  const [visible, setVisible] = useState(false)
+  return <div className="relative">
+    <input id={id} type={visible ? 'text' : 'password'} autoComplete={autoComplete} {...binding} className={authInput + ' pr-12'} />
+    <button type="button" onClick={() => setVisible(!visible)} aria-label={visible ? 'Hide password' : 'Show password'}
+      aria-controls={id} className="absolute inset-y-1 right-0 rounded-lg px-3 text-slate-600">
+      {visible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+    </button>
+  </div>
+}
 
-export function VerificationPending() { const { user } = useAuth(); const [state, setState] = useState<'idle' | 'sent' | 'error'>('idle'); const resend = async () => { try { await api.post('/api/v1/auth/resend-verification', { email: user?.email }); setState('sent') } catch { setState('error') } }; return <main className="grid min-h-screen place-items-center bg-paper p-5"><div className="max-w-md rounded-2xl border bg-white p-6 shadow-sm"><h1 className="text-2xl font-bold">Verify your email</h1><p className="mt-2 text-slate-600">We sent a one-time verification link to {user?.email}. The link expires after 30 minutes.</p><button type="button" onClick={resend} className="mt-5 rounded-lg border px-3 py-2 text-sm">Resend verification email</button>{state === 'sent' && <p className="mt-3 text-sm text-emerald-700">If the address is eligible, a new verification email has been sent.</p>}{state === 'error' && <p className="mt-3 text-sm text-rose-600">Unable to resend the verification email.</p>}<Link to="/dashboard" className="mt-5 block text-sm font-medium text-brand">Continue to dashboard</Link></div></main> }
+function Field({ label, htmlFor, children, error }: {
+  label: string; htmlFor: string; children: ReactNode; error?: string
+}) {
+  return <div>
+    <label htmlFor={htmlFor} className="block text-sm font-medium text-slate-800">{label}</label>
+    {children}
+    {error && <p className="mt-1 text-sm text-rose-700" role="alert">{error}</p>}
+  </div>
+}
 
-export function VerifyEmailPage() { const [params] = useSearchParams(); const [state, setState] = useState<'loading' | 'verified' | 'invalid'>('loading'); const navigate = useNavigate(); useEffect(() => { api.get<{ verified: boolean }>('/api/v1/auth/verify-email', { params: { token: params.get('token') } }).then((response) => setState(response.data.verified ? 'verified' : 'invalid')).catch(() => setState('invalid')) }, [params]); return <main className="grid min-h-screen place-items-center bg-paper p-5"><div className="max-w-md rounded-2xl border bg-white p-6 shadow-sm"><h1 className="text-2xl font-bold">Email verification</h1>{state === 'loading' && <p className="mt-2 text-slate-600">Verifying your email…</p>}{state === 'verified' && <><p className="mt-2 text-emerald-700">Your email has been verified.</p><button type="button" onClick={() => navigate('/dashboard')} className="mt-5 rounded-lg bg-brand px-3 py-2 text-white">Continue</button></>}{state === 'invalid' && <><p className="mt-2 text-rose-600">This verification link is invalid, expired, or has already been used.</p><Link to="/verification-pending" className="mt-5 block text-sm font-medium text-brand">Request a new link</Link></>}</div></main> }
+function Feedback({ children, error = false }: { children: ReactNode; error?: boolean }) {
+  return <p role={error ? 'alert' : 'status'} className={'rounded-lg p-3 text-sm ' +
+    (error ? 'bg-rose-50 text-rose-800' : 'bg-emerald-50 text-emerald-800')}>{children}</p>
+}
+
+export function VerificationPending() {
+  const { state } = useLocation()
+  const form = useForm<z.infer<typeof resendSchema>>({
+    resolver: zodResolver(resendSchema), defaultValues: { email: state?.email ?? '' },
+  })
+  const [sent, setSent] = useState(false)
+  const submit = form.handleSubmit(async ({ email }) => {
+    try {
+      await api.post('/api/v1/auth/resend-verification', { email })
+      setSent(true)
+    } catch (error) {
+      form.setError('root', { message: message(error) })
+    }
+  })
+
+  return <AuthFrame title="Check your email" description="Open the verification link in your inbox to activate sign-in. Check spam or request a fresh link below.">
+    <form onSubmit={submit} className="mt-6 space-y-4">
+      <Field label="Email" htmlFor="resend-email" error={form.formState.errors.email?.message}>
+        <input id="resend-email" type="email" autoComplete="email" className={authInput} {...form.register('email')}
+          onInput={() => setSent(false)} />
+      </Field>
+      {sent && <Feedback>If this address still needs verification, look for a new email shortly.</Feedback>}
+      {form.formState.errors.root && <Feedback error>{form.formState.errors.root.message}</Feedback>}
+      <button className={authButton} disabled={form.formState.isSubmitting || sent}>
+        {form.formState.isSubmitting ? 'Sending…' : 'Resend verification link'}
+      </button>
+    </form>
+    <Link to="/login" className={authLink + ' mt-5 block text-center text-sm'}>Back to sign in</Link>
+  </AuthFrame>
+}
+
+export function VerifyEmailPage() {
+  const [params, setParams] = useSearchParams()
+  const token = params.get('token')
+  const [state, setState] = useState<'ready' | 'loading' | 'verified' | 'invalid'>('ready')
+  const [error, setError] = useState('')
+  const verify = async () => {
+    setError('')
+    setState('loading')
+    try {
+      const { data } = await api.post<{ verified: boolean }>('/api/v1/auth/verify-email', { token })
+      setState(data.verified ? 'verified' : 'invalid')
+      setParams({}, { replace: true })
+    } catch (failure) {
+      setError(message(failure))
+      setState('ready')
+    }
+  }
+
+  return <AuthFrame title={state === 'verified' ? 'Email verified' : 'Verify your email'}>
+    <div className="mt-5 space-y-4">
+      {state === 'verified' ? <>
+        <Feedback>Your account is ready. Sign in to open your workspace.</Feedback>
+        <Link to="/login" className={authButton + ' block text-center'}>Sign in</Link>
+      </> : state === 'invalid' || !token ? <>
+        <Feedback error>This link is invalid, expired, or has already been used.</Feedback>
+        <Link to="/verification-pending" className={authLink}>Request a new link</Link>
+        <p><Link to="/login" className={authLink + ' text-sm'}>Back to sign in</Link></p>
+      </> : <>
+        <p className="text-sm text-slate-600">Confirm this email address to finish setting up your FinStack account.</p>
+        {error && <Feedback error>{error}</Feedback>}
+        <button type="button" onClick={verify} disabled={state === 'loading'} className={authButton}>
+          {state === 'loading' ? 'Verifying…' : 'Verify email'}
+        </button>
+      </>}
+    </div>
+  </AuthFrame>
+}

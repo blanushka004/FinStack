@@ -47,6 +47,7 @@ class FraudControllerSecurityTest {
     @Test
     void authenticatedRoleUserCanReadAssessmentPageWithoutExposingAnotherUsersData() throws Exception {
         User user = new User("Ada", "Lovelace", "ada@example.com", "hash", UserStatus.ACTIVE);
+        user.verifyEmail();
         user.addRole(new Role(RoleName.ROLE_USER));
         when(users.findByEmailIgnoreCase("ada@example.com")).thenReturn(Optional.of(user));
         FraudAssessmentResponse assessment = new FraudAssessmentResponse(UUID.randomUUID(), UUID.randomUUID(), new BigDecimal("425.50"),
@@ -70,6 +71,7 @@ class FraudControllerSecurityTest {
     @Test
     void authenticatedRoleUserCanReadTransactionAssessmentAndSummary() throws Exception {
         User user = new User("Ada", "Lovelace", "ada@example.com", "hash", UserStatus.ACTIVE);
+        user.verifyEmail();
         user.addRole(new Role(RoleName.ROLE_USER));
         when(users.findByEmailIgnoreCase("ada@example.com")).thenReturn(Optional.of(user));
         UUID transactionId = UUID.randomUUID();
@@ -94,6 +96,7 @@ class FraudControllerSecurityTest {
     @Test
     void foreignOrMissingAssessmentReturnsSafeNotFoundInsteadOfUnauthorized() throws Exception {
         User user = new User("Ada", "Lovelace", "ada@example.com", "hash", UserStatus.ACTIVE);
+        user.verifyEmail();
         user.addRole(new Role(RoleName.ROLE_USER));
         when(users.findByEmailIgnoreCase("ada@example.com")).thenReturn(Optional.of(user));
         UUID transactionId = UUID.randomUUID();

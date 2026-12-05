@@ -11,13 +11,17 @@ import com.finstack.user.UserRepository;
 import com.finstack.user.UserStatus;
 import com.finstack.user.dto.UserResponse;
 import com.finstack.security.JwtService;
+import com.finstack.security.CustomUserDetailsService.VersionedUserDetails;
 import com.finstack.audit.LoginAuditService;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.Locale;
 
@@ -51,7 +55,7 @@ public class AuthService {
     }
 
     @Transactional
-    public AuthResponse register(RegisterRequest request) {
+    public UserResponse register(RegisterRequest request) {
         String email = normalizeEmail(request.email());
 
         if (!PasswordPolicy.isValid(request.password())) {
@@ -76,12 +80,18 @@ public class AuthService {
         userRepository.save(user);
         emailVerificationService.issueFor(user);
 
-        return createAuthResponse(user);
+        return UserResponse.from(user);
     }
 
     @Transactional
-    public void resendVerification(String email) {
-        userRepository.findByEmailIgnoreCase(normalizeEmail(email)).ifPresent(emailVerificationService::issueFor);
+    public void resendVerification(String email, String ipAddress) {
+        String normalized = normalizeEmail(email);
+        if (!emailVerificationService.allowResend(normalized, ipAddress)) {
+            return;
+        }
+        userRepository.findIdByNormalizedEmail(normalized)
+                .flatMap(userRepository::findByIdForUpdate)
+                .ifPresent(emailVerificationService::issueFor);
     }
 
     @Transactional
@@ -93,26 +103,51 @@ public class AuthService {
     public AuthResponse authenticate(LoginRequest request, String ipAddress, String userAgent) {
         String email = normalizeEmail(request.email());
 
+        Authentication authentication;
         try {
-            authenticationManager.authenticate(
+            authentication = authenticationManager.authenticate(
                     UsernamePasswordAuthenticationToken.unauthenticated(email, request.password())
             );
         } catch (AuthenticationException exception) {
-            loginAuditService.record(null, email, false, ipAddress, userAgent, "INVALID_CREDENTIALS");
+            auditLogin(null, email, false, ipAddress, userAgent, "INVALID_CREDENTIALS");
             throw new InvalidCredentialsException();
         }
 
-        User user = userRepository.findByEmailIgnoreCase(email)
+        User user = userRepository.findIdByNormalizedEmail(email)
+                .flatMap(userRepository::findByIdForUpdate)
                 .orElseThrow(InvalidCredentialsException::new);
+        if (user.getStatus() != UserStatus.ACTIVE || (authentication.getPrincipal() instanceof VersionedUserDetails details
+                && details.getTokenVersion() != user.getTokenVersion())) {
+            throw new InvalidCredentialsException();
+        }
+        if (!user.isEmailVerified()) {
+            auditLogin(user, email, false, ipAddress, userAgent, "EMAIL_VERIFICATION_REQUIRED");
+            throw new EmailVerificationRequiredException();
+        }
         user.recordLogin();
         userRepository.save(user);
-        loginAuditService.record(user, email, true, ipAddress, userAgent, null);
+        auditLogin(user, email, true, ipAddress, userAgent, null);
 
         return createAuthResponse(user);
     }
 
     public AuthResponse authenticate(LoginRequest request) {
         return authenticate(request, null, null);
+    }
+
+    private void auditLogin(User user, String email, boolean success, String ip, String agent, String reason) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            loginAuditService.record(user, email, success, ip, agent, reason);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (!success || status == STATUS_COMMITTED) {
+                    loginAuditService.record(user, email, success, ip, agent, reason);
+                }
+            }
+        });
     }
 
     private AuthResponse createAuthResponse(User user) {

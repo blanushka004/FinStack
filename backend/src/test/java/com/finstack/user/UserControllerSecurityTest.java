@@ -66,6 +66,7 @@ class UserControllerSecurityTest {
     @Test
     void returnsTheAuthenticatedUserWithoutThePasswordHash() throws Exception {
         User alice = new User("Ada", "Lovelace", "ada@example.com", "secret-password-hash", UserStatus.ACTIVE);
+        alice.verifyEmail();
         alice.addRole(new Role(RoleName.ROLE_USER));
         User anotherUser = new User("Grace", "Hopper", "grace@example.com", "another-password-hash", UserStatus.ACTIVE);
         anotherUser.addRole(new Role(RoleName.ROLE_ADMIN));
@@ -85,6 +86,7 @@ class UserControllerSecurityTest {
     @Test
     void rejectsPreviouslyIssuedJwtAfterPasswordReset() throws Exception {
         User user = new User("Ada", "Lovelace", "ada@example.com", "old-hash", UserStatus.ACTIVE);
+        user.verifyEmail();
         user.addRole(new Role(RoleName.ROLE_USER));
         when(userRepository.findByEmailIgnoreCase("ada@example.com")).thenReturn(Optional.of(user));
         String priorToken = jwtService.generateAccessToken(user);

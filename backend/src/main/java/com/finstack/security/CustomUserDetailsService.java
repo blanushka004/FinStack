@@ -36,17 +36,21 @@ public class CustomUserDetailsService implements UserDetailsService {
                 .collect(Collectors.toUnmodifiableSet());
 
         return new VersionedUserDetails(user.getEmail(), user.getPasswordHash(),
-                user.getStatus() == UserStatus.ACTIVE, authorities, user.getTokenVersion());
+                user.getStatus() == UserStatus.ACTIVE, authorities, user.getTokenVersion(), user.isEmailVerified());
     }
 
     public static final class VersionedUserDetails extends org.springframework.security.core.userdetails.User {
         private final long tokenVersion;
+        private final boolean emailVerified;
 
         VersionedUserDetails(String email, String passwordHash, boolean enabled,
-                             Set<GrantedAuthority> authorities, long tokenVersion) {
+                             Set<GrantedAuthority> authorities, long tokenVersion, boolean emailVerified) {
             super(email, passwordHash, enabled, true, true, true, authorities);
             this.tokenVersion = tokenVersion;
+            this.emailVerified = emailVerified;
         }
+
+        public boolean isEmailVerified() { return emailVerified; }
 
         public long getTokenVersion() { return tokenVersion; }
     }

@@ -6,19 +6,48 @@ FinStack is a full-stack, ownership-scoped personal-finance portfolio applicatio
 
 | Layer | Status | Limitation |
 | --- | --- | --- |
-| Backend | Java 21 target, Spring Boot 3.5.16, Security/JWT, JPA, PostgreSQL, Flyway V1–V9, OpenAPI | Verify Flyway and the full API flow against each deployment database. |
+| Backend | Java 21 target, Spring Boot 3.5.16, Security/JWT, JPA, PostgreSQL, Flyway V1–V10, OpenAPI | Verify Flyway and the full API flow against each deployment database. |
 | Finance | Accounts, categories, completed/pending/cancelled transactions, balance reversal, pessimistic account locks, monthly budgets, in-app threshold alerts | No transfers or recurring-transaction scheduler. |
-| Risk | Persisted rule-based assessments, owner-scoped API, high-risk alerts | Kafka delivery is best-effort, not a durable outbox. No trained ML. |
+| Risk | Persisted rule-based assessments, owner-scoped API, high-risk alerts | Kafka-enabled writes use a durable PostgreSQL outbox. Risk scoring uses explicit rules. |
 | Client | React, TypeScript, Vite, Tailwind, TanStack Query, forms, charts, alerts, fraud and admin views | Browser end-to-end QA is separate from automated builds. |
-| Optional services | Kafka integration and native fallback; Redis dependency/configuration; Docker Compose | No Redis-backed cache or Redis-specific product feature is active. |
+| Optional services | Kafka integration and local assessment with Kafka disabled; Redis dependency/configuration; Docker Compose | No Redis-backed cache or Redis-specific product feature is active. |
 
 Identity comes from the JWT, never a client-supplied user ID. Finance resources and fraud queries are owner-scoped. Completed income adds to balance; completed expense subtracts. Pending/cancelled transactions have no balance effect. Updating reverses the old completed effect and applies the new one atomically; cancellation reverses once. Deposit accounts reject insufficient funds; credit cards can use an optional credit limit.
 
 Budget totals include **all** completed expenses in the month, even unallocated categories. An allocation counts only the matching category ID. Dashboard cash flow and category charts use completed transactions; budget bars use the budget progress API; fraud distribution uses persisted assessments. No chart uses fabricated data.
 
+## Local macOS setup
+
+Use a Java 21 JDK, Node.js 24 with npm, PostgreSQL, and Apache Kafka in KRaft mode. Maven is provided by the project wrapper. Docker and Redis are optional. For the native Apple Silicon installation prepared in `~/.local/share/finstack-tools`, the private local environment is stored at `~/.local/state/finstack/env.sh`.
+
+From the project root, start PostgreSQL and Kafka if they are stopped, then start the API:
+
+```sh
+source "$HOME/.local/state/finstack/env.sh"
+finstack_state="$HOME/.local/state/finstack"
+finstack_kafka="$HOME/.local/share/finstack-tools/kafka"
+pg_ctl -D "$finstack_state/postgres" -l "$finstack_state/postgres.log" \
+  -o "-h 127.0.0.1 -k $finstack_state" -w start
+LOG_DIR="$finstack_state/kafka-logs" KAFKA_HEAP_OPTS="-Xms256m -Xmx512m" \
+  "$finstack_kafka/bin/kafka-server-start.sh" -daemon "$finstack_state/kafka.properties"
+cd backend
+sh mvnw spring-boot:run
+```
+
+In another terminal, from the project root:
+
+```sh
+source "$HOME/.local/state/finstack/env.sh"
+cd frontend
+npm ci
+npm run dev
+```
+
+Open `http://localhost:5173`. The API health endpoint is `http://localhost:8081/actuator/health`.
+
 ## Native Windows setup (Docker not required)
 
-Install a Java 21+ JDK (Maven compiles with `--release 21`), Node.js/npm, and PostgreSQL. Create an empty database `finstack_db` with a user permitted to create tables. Flyway applies migrations V1–V9 on startup; do not create tables manually or reset an existing database. Kafka and Redis are optional.
+Install a Java 21+ JDK (Maven compiles with `--release 21`), Node.js/npm, and PostgreSQL. Create an empty database `finstack_db` with a user permitted to create tables. Flyway applies migrations V1–V10 on startup; do not create tables manually or reset an existing database. Kafka and Redis are optional.
 
 In PowerShell at `D:\FinStack`, set these in the **same session** that starts the backend. `.env.example` is a reference, not a file Spring automatically loads:
 
@@ -41,7 +70,7 @@ Set-Location .\backend
 .\mvnw.cmd spring-boot:run --no-transfer-progress
 ```
 
-Use a stable, securely stored `JWT_SECRET` beyond a disposable local session: generating a new one invalidates existing JWTs. Never commit or paste real DB/JWT/SMTP credentials. Without SMTP, email delivery is unavailable. On a trusted local-only machine, set `$env:SPRING_PROFILES_ACTIVE='dev'`, `$env:SERVER_ADDRESS='127.0.0.1'`, and `$env:PASSWORD_RESET_DEV_LOG_LINK='true'` before starting the backend to print **only the reset link** in the backend console; `FRONTEND_BASE_URL` must point to `localhost` or `127.0.0.1`. Never enable this on a shared host or in production. The existing verification-link dev flag is independent. Under the current demo policy, unverified users can log in, but `emailVerified` remains false until verification.
+Use a stable, securely stored `JWT_SECRET` beyond a disposable local session: generating a new one invalidates existing JWTs. Never commit or paste real DB/JWT/SMTP credentials. Without SMTP, email delivery is unavailable. On a trusted local-only machine, set `$env:SPRING_PROFILES_ACTIVE='dev'`, `$env:SERVER_ADDRESS='127.0.0.1'`, and `$env:PASSWORD_RESET_DEV_LOG_LINK='true'` before starting the backend to print **only the reset link** in the backend console; `FRONTEND_BASE_URL` must point to `localhost` or `127.0.0.1`. Never enable this on a shared host or in production. The existing verification-link dev flag is independent. Accounts must verify their email before sign-in. Set `EMAIL_VERIFICATION_DEV_LOG_LINK=true` for console-only verification during trusted local testing without SMTP, or use the local test mailbox below.
 
 In another PowerShell window:
 
@@ -51,7 +80,7 @@ npm.cmd install
 npm.cmd run dev
 ```
 
-Open `http://localhost:5173`. Vite proxies `/api` to `http://localhost:8081`. Health: `http://localhost:8081/actuator/health`. Development Swagger UI: `http://localhost:8081/swagger-ui/index.html`; OpenAPI JSON: `http://localhost:8081/v3/api-docs`. Disable Swagger in production with `SPRINGDOC_API_DOCS_ENABLED=false` and `SPRINGDOC_SWAGGER_UI_ENABLED=false`. Browser CORS allows only the exact `FRONTEND_BASE_URL` origin, without wildcard or cookie credentials.
+Open `http://localhost:5173`. Vite proxies `/api` to `http://localhost:8081`. Health: `http://localhost:8081/actuator/health`. If SMTP is intentionally disabled, set `MANAGEMENT_HEALTH_MAIL_ENABLED=false` to keep it out of the health check. Development Swagger UI: `http://localhost:8081/swagger-ui/index.html`; OpenAPI JSON: `http://localhost:8081/v3/api-docs`. Disable Swagger in production with `SPRINGDOC_API_DOCS_ENABLED=false` and `SPRINGDOC_SWAGGER_UI_ENABLED=false`. Browser CORS allows only the exact `FRONTEND_BASE_URL` origin, without wildcard or cookie credentials.
 
 ## Configuration and optional Docker
 
@@ -59,23 +88,43 @@ See [`.env.example`](.env.example) for names and safe, nonworking placeholders. 
 
 Compose defines PostgreSQL, Redis, single-node Kafka 4.0 KRaft, and the backend. Kafka advertises `localhost:9092` to native clients and `kafka:29092` to Compose clients. Docker/WSL2 virtualization must actually work on the host. Inspect configuration without a running daemon using `docker compose config --quiet`. Set secure `JWT_SECRET` and `DB_PASSWORD` before starting containers; the example provides neither. The backend depends only on PostgreSQL and defaults to `KAFKA_ENABLED=false`, so optional Kafka/Redis outages do not block ordinary finance APIs. For a minimal Compose run use `docker compose up -d --build postgres backend`; start Kafka separately only to test event delivery. Compose is development infrastructure, not a production deployment recipe. Native setup above remains fully supported.
 
+### Kafka delivery and recovery
+
+With `KAFKA_ENABLED=true`, transaction writes and their events commit together in PostgreSQL. The relay sends with broker acknowledgments, retries with capped exponential backoff, and deletes queued rows after acknowledgment. It processes a transaction's queued events in order and keys Kafka records by transaction ID. Delivery is at least once. The risk consumer deduplicates by event ID using the database. Exhausted consumer retries and malformed records go to `<transaction-topic>.DLT`; recovery requires inspecting the error and deliberately replaying a corrected record. Restrict access and configure retention on both topics because their payloads include financial data.
+
+To verify recovery in a local environment, start the API with Kafka enabled, stop the broker, create a completed transaction, and confirm the API succeeds and a row remains in `transaction_event_outbox`. Restart the broker, wait for the queued row to clear, and check that the fraud endpoint shows one assessment for the transaction. Kafka can redeliver records after failures, so downstream consumers must handle duplicate event IDs.
+
 ### Zero-cost hosted setup: Neon + Render + Vercel
 
 This is a deployment recipe, not a guarantee that the currently deployed browser flow is working. The Vercel and Render hosts have been reached, but login preflight was rejected by the deployed backend during the latest check; retest after redeploying the CORS fix. Free plans have changing quotas and may sleep or pause; check current provider limits before relying on them. Local development does not require these services.
 
-1. **Neon Free:** Create a separate, empty production PostgreSQL database/branch. Copy its host, database, username, and password privately. In Render, set `DB_URL` to a **JDBC** URL such as `jdbc:postgresql://<neon-host>:5432/<database>?sslmode=require`; set `DB_USERNAME` and `DB_PASSWORD` as separate private environment variables. Do not put a `postgresql://user:password@...` URL in source, Vercel, or logs. Prefer Neon's direct (non-pooler) endpoint for Flyway. The existing PostgreSQL driver and Flyway PostgreSQL module support this configuration. Hibernate has `ddl-auto=validate`; Flyway owns the schema. On first startup, confirm migrations V1–V9 and health UP. Do not point the service at your local database or reset any existing database.
+1. **Neon Free:** Create a separate, empty production PostgreSQL database/branch. Copy its host, database, username, and password privately. In Render, set `DB_URL` to a **JDBC** URL such as `jdbc:postgresql://<neon-host>:5432/<database>?sslmode=require`; set `DB_USERNAME` and `DB_PASSWORD` as separate private environment variables. Do not put a `postgresql://user:password@...` URL in source, Vercel, or logs. Prefer Neon's direct (non-pooler) endpoint for Flyway. The existing PostgreSQL driver and Flyway PostgreSQL module support this configuration. Hibernate has `ddl-auto=validate`; Flyway owns the schema. On first startup, confirm migrations V1–V10 and health UP. Do not point the service at your local database or reset any existing database.
 2. **Render Free Web Service:** Connect the repository; choose **Docker**, root directory `backend`, Dockerfile path `Dockerfile`, Docker build context `backend`, and health check path `/actuator/health`. Keep the Dockerfile's default start command; Flyway runs during Spring startup. Render supplies `PORT`; Spring listens on it at `0.0.0.0` (local fallback `SERVER_PORT=8081`). Set these Render **runtime** environment variables privately: `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET` (stable random 32+ bytes), `FRONTEND_BASE_URL=https://<your-vercel-production-domain>`, `SPRING_PROFILES_ACTIVE=prod`, `KAFKA_ENABLED=false`, `CACHE_TYPE=simple`, `REDIS_HEALTH_ENABLED=false`, `EMAIL_VERIFICATION_DEV_LOG_LINK=false`, `PASSWORD_RESET_DEV_LOG_LINK=false`, `SPRINGDOC_API_DOCS_ENABLED=false`, `SPRINGDOC_SWAGGER_UI_ENABLED=false`. Do not set `SERVER_ADDRESS` to loopback. `SERVER_PORT` is unnecessary on Render. Optional: `JWT_ACCESS_TOKEN_EXPIRATION_MS`, `EMAIL_VERIFICATION_EXPIRATION_MINUTES`, `PASSWORD_RESET_EXPIRATION_MINUTES`. For email delivery also set `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM`, `MAIL_SMTP_AUTH`, and `MAIL_SMTP_STARTTLS` from a real provider. Without SMTP, reset requests retain their generic public response but no mail arrives; production never logs links. Verify delivery separately.
 3. **Vercel Hobby:** Import the same repository with root directory `frontend`, framework preset **Vite**, install command `npm ci`, build command `VERCEL=1 npm run build`, output directory `dist`. Set **Production** variable `VITE_API_BASE_URL=https://<your-render-service>.onrender.com` (origin only, no `/api` suffix or trailing slash). The explicit build flag makes builds fail if this HTTPS origin is missing or malformed rather than silently calling Vercel's own host. Set the variable for Preview too if you build previews. Redeploy after changing it: `VITE_*` is embedded in browser assets and is never a secret. `frontend/vercel.json` rewrites direct SPA routes such as `/reset-password` and `/budgets/:id` to `index.html`. Do not add backend secrets to Vercel. Set Render's `FRONTEND_BASE_URL` to the final exact Vercel production origin and redeploy Render if it changes; that one setting drives CORS and verification/reset links. Preview domains are not automatically allowed—configure them deliberately if needed, not with a wildcard.
 
 **Mail limitation:** [Render Free blocks outbound SMTP ports 25, 465, and 587](https://render.com/docs/free). The example `MAIL_PORT=587` works only where that port is reachable, such as some local networks. For Render Free, use an SMTP provider that explicitly supports an alternate reachable port (for example 2525), and set `MAIL_PORT` accordingly; confirm the provider's free-tier terms and actual delivery before relying on verification or reset. Otherwise email flows cannot deliver links in production, even though request endpoints give safe generic responses. Do not enable development link logging on Render.
 
-After deployment, visit Render health, Vercel root, and a direct nested route. In browser dev tools, confirm the login preflight allows the configured Vercel origin, API requests go to Render with Bearer JWT, and another origin is rejected. Register a **new QA account** against Neon, then test login, account, transaction balance, budget, fraud, and dashboard. Test verification/reset only after SMTP is configured. Do not call deployment complete until Flyway V1–V9, CORS, mail, and browser QA succeed. Idle free services may wake slowly; the in-memory password-reset throttle is per instance, not a distributed limiter.
+After deployment, visit Render health, Vercel root, and a direct nested route. In browser dev tools, confirm the login preflight allows the configured Vercel origin, API requests go to Render with Bearer JWT, and another origin is rejected. Register a **new QA account** against Neon, then test login, account, transaction balance, budget, fraud, and dashboard. Test verification/reset only after SMTP is configured. Do not call deployment complete until Flyway V1–V10, CORS, mail, and browser QA succeed. Idle free services may wake slowly; the in-memory password-reset throttle is per instance, not a distributed limiter.
 
 If the deployed login preflight returns `403 Invalid CORS request`, check the **Render backend** runtime variable `FRONTEND_BASE_URL`: it must be the exact HTTPS Vercel production origin, with no path or trailing slash. The backend logs `Allowed browser CORS origin: ...` at startup (an origin, never a secret); compare that value to the browser's `Origin` header. Save and redeploy Render after a variable or code change, then retry the preflight. Separately confirm Vercel's build-time `VITE_API_BASE_URL` is the Render HTTPS origin and redeploy Vercel after changing it. A later `401 INVALID_CREDENTIALS` means the request reached authentication; it does not reveal whether that address exists in Neon. Local PostgreSQL users are not copied to a new Neon database automatically. Do not expose account existence through public API responses.
 
 ### Production prerequisites
 
-Use externally managed DB, JWT, and SMTP secrets; HTTPS; an explicit frontend CORS origin; and a real SMTP provider for password reset and email verification. Keep `PASSWORD_RESET_DEV_LOG_LINK=false`, `EMAIL_VERIFICATION_DEV_LOG_LINK=false`, `SPRINGDOC_API_DOCS_ENABLED=false`, and `SPRINGDOC_SWAGGER_UI_ENABLED=false` in production. Review database backups, Flyway rollout, alert/audit retention, monitoring, and browser QA before deployment. Kafka delivery is best-effort without an outbox, Redis caching is not implemented, and no trained ML model exists. A successful build or local Compose run alone is not deployment validation.
+Use externally managed DB, JWT, and SMTP secrets; HTTPS; an explicit frontend CORS origin; and a real SMTP provider for password reset and email verification. Keep `PASSWORD_RESET_DEV_LOG_LINK=false`, `EMAIL_VERIFICATION_DEV_LOG_LINK=false`, `SPRINGDOC_API_DOCS_ENABLED=false`, and `SPRINGDOC_SWAGGER_UI_ENABLED=false` in production. Review database backups, Flyway rollout, alert/audit retention, monitoring, and browser QA before deployment. For Kafka-enabled deployments, provision the transaction and dead-letter topics with appropriate replication, restrict broker access, and monitor outbox backlog, consumer lag, and dead-letter records. A successful build or local Compose run alone is not deployment validation.
+
+## Email verification and delivery
+
+Registration returns a user profile with `emailVerified=false` and sends a one-time verification link. Open it and choose **Verify email**, then sign in. Accounts created before this change also need to verify if they have never done so. If the link expires, select **Resend verification link** on the verification page. A replacement link invalidates earlier unused links. Resend responses are generic and the endpoint is rate-limited.
+
+For local testing on the prepared Mac, start the loopback-only Mailpit inbox if it is stopped:
+
+```sh
+"$HOME/.local/share/finstack-tools/mailpit/mailpit" \
+  --listen 127.0.0.1:8025 --smtp 127.0.0.1:1025 \
+  --database "$HOME/.local/state/finstack/mailpit.db"
+```
+
+The local environment file configures the backend to send to this inbox. Open `http://127.0.0.1:8025` to read the verification and reset emails. Mailpit captures test messages locally. To deliver to external inboxes, configure the deployed backend with your SMTP provider's `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, and verified `MAIL_FROM`. Set `FRONTEND_BASE_URL` to the public HTTPS frontend origin so recipients can open the links. For STARTTLS use `MAIL_SMTP_STARTTLS=true`. For an implicit TLS endpoint use `MAIL_SMTP_SSL=true` and `MAIL_SMTP_STARTTLS=false`. Verify both flows with an inbox under your control after configuring the provider.
 
 ## Forgot-password flow
 
@@ -83,7 +132,7 @@ The login screen links to `/forgot-password`. `POST /api/v1/auth/password-reset/
 
 Requests are throttled to five per normalized email and 30 per remote IP per 15 minutes per app instance. This is a best-effort local throttle; a multi-instance deployment also needs a shared edge/gateway rate limit. Neither response contains a token or reveals account existence. Reset links are only sent by configured SMTP, except when `SPRING_PROFILES_ACTIVE=dev`, `PASSWORD_RESET_DEV_LOG_LINK=true`, a loopback `FRONTEND_BASE_URL`, and loopback `SERVER_ADDRESS` are all explicitly set. This local console link can be used for testing without SMTP; it must never be enabled in production. Configure `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM`, `MAIL_SMTP_AUTH`, and `MAIL_SMTP_STARTTLS` for real mail. Do not claim delivery until tested with your SMTP provider.
 
-For a local check, restart the backend with the private DB/JWT variables and optional dev-link settings, confirm Flyway reports V9, and request a link from `/forgot-password` for a clearly identified QA account. In no-SMTP dev mode, look for the `DEV ONLY password reset link` line in the **Spring Boot backend PowerShell/IDE Run console**, not the Vite terminal, browser console, or public API response. The link is issued only for an existing address; the response is intentionally identical for unknown addresses. Open only the newest link within 30 minutes—each new request invalidates prior links, and more than five requests per email in 15 minutes are silently throttled. Set a strong replacement password only for that QA account, then verify old-password login fails, new-password login succeeds, and the prior JWT receives 401 on `/api/v1/users/me`. Reopening the same link must fail. Test a nonexistent email and confirm its public response is identical. Avoid sharing the console link or browser history.
+For a local check, restart the backend with the private DB/JWT variables and optional dev-link settings, confirm Flyway reports V10, and request a link from `/forgot-password` for a clearly identified QA account. In no-SMTP dev mode, look for the `DEV ONLY password reset link` line in the **Spring Boot backend PowerShell/IDE Run console**, not the Vite terminal, browser console, or public API response. The link is issued only for an existing address; the response is intentionally identical for unknown addresses. Open only the newest link within 30 minutes—each new request invalidates prior links, and more than five requests per email in 15 minutes are silently throttled. Set a strong replacement password only for that QA account, then verify old-password login fails, new-password login succeeds, and the prior JWT receives 401 on `/api/v1/users/me`. Reopening the same link must fail. Test a nonexistent email and confirm its public response is identical. Avoid sharing the console link or browser history.
 
 ## API and automated checks
 
@@ -105,7 +154,7 @@ The test suite covers authentication/ownership, balances, budget rules, fraud ma
 
 ## Manual QA checklist with local PostgreSQL
 
-Use Swagger or the frontend with two newly registered users and keep credentials private.
+Use Swagger or the frontend with two newly registered and email-verified users. The local PowerShell QA script expects Mailpit on port 8025.
 
 With the native backend already running, `scripts/live-qa.ps1` exercises the two-user API flow, idempotent transaction retries, budget/fraud alerts, ownership checks, analytics, and cancellation. It generates credentials in memory and does not print them or delete data. Each run **creates and retains** uniquely named QA users and finance records, so run it only against a local development database:
 
@@ -125,4 +174,4 @@ The per-process execution-policy option does not change the machine's persistent
 7. With user A's JWT, try user B's account, transaction, budget, custom category and fraud IDs: no B data should be returned. A normal user should get 403 from admin login audit.
 8. Inspect desktop/mobile views, validation/retry states, email delivery mode, and browser network/console. These are manual checks, not claimed by Maven or Vite.
 
-The fraud rules score large amount, odd-hour timing, and high account utilization. Scores 0–29 are low, 30–59 medium, 60–100 high. Delayed events for a transaction already cancelled are skipped. Assessment history may still include assessments created *before* cancellation. After-commit Kafka publishing intentionally cannot roll back committed financial changes. If disabled or publishing fails, the local fraud service attempts assessment, but there is no guaranteed replay/outbox. Redis configuration exists but no Redis-backed feature is active. Add portfolio screenshots only after real browser QA.
+The fraud rules score large amount, odd-hour timing, and high account utilization. Scores 0–29 are low, 30–59 medium, 60–100 high. Delayed events for a transaction already cancelled are skipped. Assessment history may still include assessments created *before* cancellation. Kafka-enabled writes queue their events in the same database transaction. A separate relay retries broker failures. With Kafka disabled, the local fraud service runs after the financial write commits. Redis configuration exists but no Redis-backed feature is active. Add portfolio screenshots only after real browser QA.

@@ -9,8 +9,6 @@ import com.finstack.transaction.TransactionType;
 import com.finstack.user.User;
 import com.finstack.user.UserStatus;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
@@ -19,20 +17,36 @@ import java.util.UUID;
 
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.ArgumentMatchers.argThat;
 
 class TransactionEventPublisherTest {
     @Test
     void usesLocalFraudAssessmentFallbackWhenKafkaIsDisabled() {
-        @SuppressWarnings("unchecked") ObjectProvider<KafkaTemplate<String, TransactionEvent>> provider = mock(ObjectProvider.class);
+        TransactionOutbox outbox = mock(TransactionOutbox.class);
         FraudDetectionService fraudDetectionService = mock(FraudDetectionService.class);
         TransactionEventPublisher publisher = new TransactionEventPublisher(
-                new KafkaProperties(false, "finstack.transaction.events", "finstack.fraud.results"), provider, fraudDetectionService
+                new KafkaProperties(false, "finstack.transaction.events", "finstack.fraud.results"), outbox, fraudDetectionService
         );
 
-        publisher.afterCommit(transaction(), TransactionEventType.TRANSACTION_CREATED);
+        publisher.record(transaction(), TransactionEventType.TRANSACTION_CREATED);
 
-        verify(provider).getIfAvailable();
         verify(fraudDetectionService).assess(org.mockito.ArgumentMatchers.any(TransactionEvent.class));
+    }
+
+    @Test
+    void queuesTheTransactionEventWhenKafkaIsEnabled() {
+        TransactionOutbox outbox = mock(TransactionOutbox.class);
+        FraudDetectionService fraudDetection = mock(FraudDetectionService.class);
+        var publisher = new TransactionEventPublisher(
+                new KafkaProperties(true, "finstack.transaction.events", "finstack.fraud.results"), outbox, fraudDetection);
+        Transaction transaction = transaction();
+
+        publisher.record(transaction, TransactionEventType.TRANSACTION_CREATED);
+
+        verify(outbox).enqueue(argThat(event -> event.transactionId().equals(transaction.getId())
+                && event.eventType() == TransactionEventType.TRANSACTION_CREATED));
+        verifyNoInteractions(fraudDetection);
     }
 
     private Transaction transaction() {

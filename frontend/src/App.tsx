@@ -107,13 +107,13 @@ function Empty({ text }: { text: string }) {
 
 export default function App() {
   return <Routes>
-    <Route path="/login" element={<EnhancedAuthPage />} />
-    <Route path="/register" element={<EnhancedAuthPage register />} />
+    <Route path="/login" element={<EnhancedAuthPage key="login" />} />
+    <Route path="/register" element={<EnhancedAuthPage key="register" register />} />
     <Route path="/forgot-password" element={<ForgotPasswordPage />} />
     <Route path="/reset-password" element={<ResetPasswordPage />} />
     <Route path="/verify-email" element={<VerifyEmailPage />} />
+    <Route path="/verification-pending" element={<VerificationPending />} />
     <Route element={<Protected />}>
-      <Route path="/verification-pending" element={<VerificationPending />} />
       <Route path="/" element={<Navigate to="/dashboard" replace />} />
       <Route path="/dashboard" element={<DashboardPage />} />
       <Route path="/accounts" element={<Accounts />} />

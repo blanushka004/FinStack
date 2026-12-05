@@ -110,7 +110,10 @@ public class User {
     }
 
     public void verifyEmail() {
-        emailVerified = true;
+        if (!emailVerified) {
+            emailVerified = true;
+            tokenVersion++;
+        }
     }
 
     public void resetPassword(String encodedPassword) {

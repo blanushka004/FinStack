@@ -89,7 +89,7 @@ public class TransactionService {
 
         Transaction savedTransaction = transactionRepository.save(transaction);
         evaluateBudgetsForCompletedExpense(user, savedTransaction);
-        transactionEventPublisher.afterCommit(savedTransaction, TransactionEventType.TRANSACTION_CREATED);
+        transactionEventPublisher.record(savedTransaction, TransactionEventType.TRANSACTION_CREATED);
         return TransactionResponse.from(savedTransaction);
     }
 
@@ -186,7 +186,7 @@ public class TransactionService {
         Transaction savedTransaction = transactionRepository.save(transaction);
         evaluateBudgetsForCompletedExpense(user, originalTransactionType, originalStatus, originalTransactionTime);
         evaluateBudgetsForCompletedExpense(user, savedTransaction);
-        transactionEventPublisher.afterCommit(savedTransaction, TransactionEventType.TRANSACTION_UPDATED);
+        transactionEventPublisher.record(savedTransaction, TransactionEventType.TRANSACTION_UPDATED);
         return TransactionResponse.from(savedTransaction);
     }
 
@@ -204,7 +204,7 @@ public class TransactionService {
             transaction.cancel();
             transactionRepository.save(transaction);
             evaluateBudgetsForCompletedExpense(user, transactionType, transactionStatus, transactionTime);
-            transactionEventPublisher.afterCommit(transaction, TransactionEventType.TRANSACTION_CANCELLED);
+            transactionEventPublisher.record(transaction, TransactionEventType.TRANSACTION_CANCELLED);
         }
     }
 

@@ -44,6 +44,7 @@ class DashboardControllerSecurityTest {
     @Test
     void authenticatedUserCanReadTheirAnalytics() throws Exception {
         User user = new User("Ada", "Lovelace", "ada@example.com", "hash", UserStatus.ACTIVE);
+        user.verifyEmail();
         user.addRole(new Role(RoleName.ROLE_USER));
         when(users.findByEmailIgnoreCase(user.getEmail())).thenReturn(Optional.of(user));
         when(dashboardService.analytics()).thenReturn(new DashboardAnalyticsResponse(

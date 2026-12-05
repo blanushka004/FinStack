@@ -13,10 +13,16 @@ public class PasswordResetRateLimiter {
     private final ConcurrentHashMap<String, Attempt> attempts = new ConcurrentHashMap<>();
 
     public boolean allow(String email, String remoteAddress) {
+        return allow("reset", email, remoteAddress);
+    }
+
+    boolean allow(String flow, String email, String remoteAddress) {
+        String emailKey = flow + ":email:" + email;
+        String ipKey = flow + ":ip:" + remoteAddress;
         Instant now = Instant.now();
         if (attempts.size() > 20_000) attempts.entrySet().removeIf(entry -> entry.getValue().started().plus(WINDOW).isBefore(now));
-        if (attempts.size() >= 20_000 && (!attempts.containsKey("email:" + email) || !attempts.containsKey("ip:" + remoteAddress))) return false;
-        return take("email:" + email, 5, now) && take("ip:" + remoteAddress, 30, now);
+        if (attempts.size() >= 20_000 && (!attempts.containsKey(emailKey) || !attempts.containsKey(ipKey))) return false;
+        return take(ipKey, 30, now) && take(emailKey, 5, now);
     }
 
     private boolean take(String key, int limit, Instant now) {

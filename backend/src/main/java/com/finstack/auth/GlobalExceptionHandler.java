@@ -25,6 +25,11 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS", "Invalid email or password");
     }
 
+    @ExceptionHandler(EmailVerificationRequiredException.class)
+    public ResponseEntity<ApiError> handleEmailVerificationRequired() {
+        return error(HttpStatus.FORBIDDEN, "EMAIL_VERIFICATION_REQUIRED", "Verify your email before signing in.");
+    }
+
     @ExceptionHandler(WeakPasswordException.class)
     public ResponseEntity<ApiError> handleWeakPassword() {
         return error(HttpStatus.BAD_REQUEST, "WEAK_PASSWORD", PasswordPolicy.MESSAGE);

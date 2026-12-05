@@ -23,6 +23,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -31,7 +32,6 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static org.mockito.Mockito.times;
 
 @ExtendWith(MockitoExtension.class)
 class AuthServiceTest {
@@ -72,10 +72,7 @@ class AuthServiceTest {
         when(userRepository.existsByEmailIgnoreCase("ada@example.com")).thenReturn(false);
         when(roleRepository.findByName(RoleName.ROLE_USER)).thenReturn(Optional.of(userRole));
         when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(jwtService.generateAccessToken(any(User.class))).thenReturn("access-token");
-        when(jwtService.getAccessTokenExpirationSeconds()).thenReturn(3600L);
-
-        AuthResponse response = authService.register(request);
+        var response = authService.register(request);
 
         ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
         verify(userRepository).save(userCaptor.capture());
@@ -85,10 +82,10 @@ class AuthServiceTest {
         assertThat(savedUser.getPasswordHash()).isNotEqualTo(request.password());
         assertThat(passwordEncoder.matches(request.password(), savedUser.getPasswordHash())).isTrue();
         assertThat(savedUser.getRoles()).containsExactly(userRole);
-        assertThat(response.accessToken()).isEqualTo("access-token");
-        assertThat(response.tokenType()).isEqualTo("Bearer");
-        assertThat(response.expiresIn()).isEqualTo(3600L);
-        assertThat(response.user().email()).isEqualTo("ada@example.com");
+        assertThat(response.email()).isEqualTo("ada@example.com");
+        assertThat(response.emailVerified()).isFalse();
+        verify(emailVerificationService).issueFor(savedUser);
+        verify(jwtService, never()).generateAccessToken(any(User.class));
     }
 
     @Test
@@ -112,7 +109,10 @@ class AuthServiceTest {
         when(authenticationManager.authenticate(any())).thenReturn(
                 UsernamePasswordAuthenticationToken.authenticated("ada@example.com", null, List.of())
         );
-        when(userRepository.findByEmailIgnoreCase("ada@example.com")).thenReturn(Optional.of(user));
+        UUID id = UUID.randomUUID();
+        when(userRepository.findIdByNormalizedEmail("ada@example.com")).thenReturn(Optional.of(id));
+        when(userRepository.findByIdForUpdate(id)).thenReturn(Optional.of(user));
+        user.verifyEmail();
         when(userRepository.save(user)).thenReturn(user);
         when(jwtService.generateAccessToken(user)).thenReturn("access-token");
         when(jwtService.getAccessTokenExpirationSeconds()).thenReturn(3600L);
@@ -148,13 +148,17 @@ class AuthServiceTest {
     }
 
     @Test
-    void allowsUnverifiedUsersToLoginAndAuditsTheNormalizedSuccess() {
+    void blocksUnverifiedUsersAndAuditsTheAttempt() {
         User user = new User("Ada", "Lovelace", "ada@example.com", "hash", com.finstack.user.UserStatus.ACTIVE);
         when(authenticationManager.authenticate(any())).thenReturn(UsernamePasswordAuthenticationToken.authenticated("ada@example.com", null, List.of()));
-        when(userRepository.findByEmailIgnoreCase("ada@example.com")).thenReturn(Optional.of(user));
-        when(jwtService.generateAccessToken(user)).thenReturn("access-token"); when(jwtService.getAccessTokenExpirationSeconds()).thenReturn(3600L);
-        AuthResponse response = authService.authenticate(new LoginRequest(" ADA@EXAMPLE.COM ", "anything"), "127.0.0.1", "test-agent");
-        assertThat(response.user().emailVerified()).isFalse();
-        verify(loginAuditService).record(user, "ada@example.com", true, "127.0.0.1", "test-agent", null);
+        UUID id = UUID.randomUUID();
+        when(userRepository.findIdByNormalizedEmail("ada@example.com")).thenReturn(Optional.of(id));
+        when(userRepository.findByIdForUpdate(id)).thenReturn(Optional.of(user));
+        assertThatThrownBy(() -> authService.authenticate(
+                new LoginRequest(" ADA@EXAMPLE.COM ", "anything"), "127.0.0.1", "test-agent"))
+                .isInstanceOf(EmailVerificationRequiredException.class);
+        verify(jwtService, never()).generateAccessToken(any(User.class));
+        verify(loginAuditService).record(user, "ada@example.com", false, "127.0.0.1", "test-agent",
+                "EMAIL_VERIFICATION_REQUIRED");
     }
 }

@@ -38,5 +38,5 @@ class AdminLoginAuditControllerSecurityTest {
         mockMvc.perform(get("/api/v1/admin/login-audit").param("page", "0").param("size", "20").header("Authorization", "Bearer " + token)).andExpect(status().isOk()).andExpect(jsonPath("$.content").isArray()).andExpect(jsonPath("$.password").doesNotExist()).andExpect(jsonPath("$.token").doesNotExist());
         mockMvc.perform(get("/api/v1/admin/login-audit/summary").header("Authorization", "Bearer " + token)).andExpect(status().isOk()).andExpect(jsonPath("$.totalLoginAttempts").value(3));
     }
-    private User user(String email, RoleName roleName) { User user = new User("Test", "User", email, "hash", UserStatus.ACTIVE); user.addRole(new Role(roleName)); return user; }
+    private User user(String email, RoleName roleName) { User user = new User("Test", "User", email, "hash", UserStatus.ACTIVE); user.verifyEmail(); user.addRole(new Role(roleName)); return user; }
 }

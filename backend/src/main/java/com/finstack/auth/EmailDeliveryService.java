@@ -30,7 +30,9 @@ public class EmailDeliveryService {
         String link = properties.frontendBaseUrl().replaceAll("/$", "") + "/verify-email?token=" + rawToken;
         JavaMailSender sender = mailSender.getIfAvailable();
         if (sender != null && !from.isBlank() && !mailHost.isBlank()) {
-            SimpleMailMessage message = new SimpleMailMessage(); message.setTo(user.getEmail()); message.setFrom(from); message.setSubject("Verify your FinStack email"); message.setText("Verify your FinStack email: " + link);
+            SimpleMailMessage message = new SimpleMailMessage(); message.setTo(user.getEmail()); message.setFrom(from); message.setSubject("Verify your FinStack email"); message.setText("Confirm your FinStack email address using this one-time link:\n\n" + link
+                    + "\n\nThe link expires in " + properties.expirationMinutes() + " minutes."
+                    + "\nIf you did not create this account, ignore this email.");
             try { sender.send(message); } catch (RuntimeException exception) { log.warn("Email verification delivery failed for user {}", user.getId()); }
             return;
         }
@@ -45,7 +47,9 @@ public class EmailDeliveryService {
         if (sender != null && !from.isBlank() && !mailHost.isBlank()) {
             SimpleMailMessage mail = new SimpleMailMessage();
             mail.setTo(user.getEmail()); mail.setFrom(from); mail.setSubject("Reset your FinStack password");
-            mail.setText("Use this one-time link to reset your FinStack password: " + link + "\nIf you did not request this, ignore this message.");
+            mail.setText("Reset your FinStack password using this one-time link:\n\n" + link
+                    + "\n\nThe link expires in " + resetProperties.expirationMinutes() + " minutes."
+                    + "\nIf you did not request a password reset, ignore this email.");
             try { sender.send(mail); } catch (RuntimeException exception) { log.warn("Password reset email delivery failed for user {}", user.getId()); }
             return;
         }

@@ -11,8 +11,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import com.finstack.auth.dto.RequestPasswordReset;
 import com.finstack.auth.dto.ConfirmPasswordReset;
 
@@ -29,7 +27,7 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
+    public ResponseEntity<com.finstack.user.dto.UserResponse> register(@Valid @RequestBody RegisterRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
     }
 
@@ -39,15 +37,18 @@ public class AuthController {
     }
 
     @PostMapping("/resend-verification")
-    public ResponseEntity<Void> resendVerification(@Valid @RequestBody com.finstack.auth.dto.ResendVerificationRequest request) {
-        authService.resendVerification(request.email());
+    public ResponseEntity<Void> resendVerification(@Valid @RequestBody com.finstack.auth.dto.ResendVerificationRequest request, HttpServletRequest servletRequest) {
+        authService.resendVerification(request.email(), servletRequest.getRemoteAddr());
         return ResponseEntity.noContent().build();
     }
 
-    @GetMapping("/verify-email")
-    public ResponseEntity<com.finstack.auth.dto.EmailVerificationResponse> verifyEmail(@RequestParam(required = false) String token) {
-        return ResponseEntity.ok(new com.finstack.auth.dto.EmailVerificationResponse(authService.verifyEmail(token)));
+    @PostMapping("/verify-email")
+    public ResponseEntity<com.finstack.auth.dto.EmailVerificationResponse> verifyEmail(@Valid @RequestBody VerifyEmailRequest request) {
+        return ResponseEntity.ok(new com.finstack.auth.dto.EmailVerificationResponse(authService.verifyEmail(request.token())));
     }
+
+    public record VerifyEmailRequest(@jakarta.validation.constraints.NotBlank
+                                     @jakarta.validation.constraints.Size(max = 256) String token) { }
 
     @PostMapping("/password-reset/request")
     public ResponseEntity<java.util.Map<String, String>> requestPasswordReset(@Valid @RequestBody RequestPasswordReset request,
