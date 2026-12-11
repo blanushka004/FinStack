@@ -8,6 +8,7 @@ export type PaymentMethod = (typeof paymentMethods)[number]
 
 /** Exact shape returned by the transaction controller. */
 export type TransactionResponse = {
+  bankManaged?: boolean
   id: string
   accountId: string
   accountName: string

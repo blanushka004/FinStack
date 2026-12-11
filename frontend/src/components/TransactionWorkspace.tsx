@@ -206,14 +206,16 @@ function TransactionRow({ transaction, accounts, categories, risk }: { transacti
       <td className="p-3">{transaction.categoryName ?? 'Uncategorized'}</td>
       <td className="p-3">{transaction.description ?? transaction.merchant ?? '—'}</td>
       <td className={`p-3 font-medium ${transaction.transactionType === 'INCOME' ? 'text-emerald-700' : 'text-rose-700'}`}>{transaction.transactionType === 'INCOME' ? '+' : '-'}{money(transaction.amount)}</td>
-      <td className="p-3"><Status status={transaction.status} /> {risk ? <RiskBadge risk={risk} /> : <span className="ml-1 text-xs text-slate-400">Not assessed</span>}</td>
-      <td className="p-3">{cancelled ? <span className="text-xs text-slate-400">Cancelled</span> : <div className="flex gap-3"><button type="button" onClick={openEdit} className="font-medium text-brand">Edit</button><button type="button" onClick={() => { cancel.reset(); setDialog('cancel') }} className="font-medium text-rose-600">Cancel</button></div>}</td>
+      <td className="p-3">{transaction.bankManaged && transaction.status === 'COMPLETED'
+        ? <span className="rounded-full bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-800">Posted</span>
+        : <Status status={transaction.status} />} {risk ? <RiskBadge risk={risk} /> : <span className="ml-1 text-xs text-slate-400">Not assessed</span>}</td>
+      <td className="p-3">{transaction.bankManaged ? <span className="text-xs text-slate-500">Bank sync</span> : cancelled ? <span className="text-xs text-slate-400">Cancelled</span> : <div className="flex gap-3"><button type="button" onClick={openEdit} className="font-medium text-brand">Edit</button><button type="button" onClick={() => { cancel.reset(); setDialog('cancel') }} className="font-medium text-rose-600">Cancel</button></div>}</td>
     </tr>
     {dialog && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4" role="dialog" aria-modal="true" aria-labelledby={`transaction-dialog-${transaction.id}`}>
       <div className="max-h-[calc(100vh-2rem)] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-xl">
         {dialog === 'edit' ? <form onSubmit={form.handleSubmit((values) => update.mutate(values))} className="grid gap-3 sm:grid-cols-2">
           <h3 id={`transaction-dialog-${transaction.id}`} className="col-span-full text-lg font-semibold">Edit transaction</h3>
-          <FormField label="Account" error={form.formState.errors.accountId?.message}><select {...form.register('accountId')} className="mt-1 w-full rounded-lg border p-2"><option value="">Choose an account</option>{accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></FormField>
+          <FormField label="Account" error={form.formState.errors.accountId?.message}><select {...form.register('accountId')} className="mt-1 w-full rounded-lg border p-2"><option value="">Choose an account</option>{accounts.filter(account => !account.bankManaged).map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></FormField>
           <FormField label="Type" error={form.formState.errors.transactionType?.message}><select {...form.register('transactionType')} className="mt-1 w-full rounded-lg border p-2">{transactionTypes.map((type) => <option key={type} value={type}>{type}</option>)}</select></FormField>
           <FormField label="Category" error={form.formState.errors.categoryId?.message}><CreatableCategorySelect categoryType={selectedType} categories={categories} selectedCategoryId={selectedCategoryId} onSelect={(id) => form.setValue('categoryId', id, { shouldValidate: true })} /></FormField>
           <FormField label="Amount" error={form.formState.errors.amount?.message}><input type="number" min="0.01" step="0.01" inputMode="decimal" {...form.register('amount')} className="mt-1 w-full rounded-lg border p-2" /></FormField>

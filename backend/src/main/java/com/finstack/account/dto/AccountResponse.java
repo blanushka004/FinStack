@@ -17,6 +17,7 @@ public record AccountResponse(
         BigDecimal creditLimit,
         boolean active,
         OffsetDateTime createdAt,
+        boolean bankManaged,
         OffsetDateTime updatedAt
 ) {
     public static AccountResponse from(FinancialAccount account) {
@@ -30,6 +31,7 @@ public record AccountResponse(
                 account.getCreditLimit(),
                 account.isActive(),
                 account.getCreatedAt(),
+                account.isBankManaged(),
                 account.getUpdatedAt()
         );
     }

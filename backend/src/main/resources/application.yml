@@ -84,8 +84,11 @@ jwt:
   access-token-expiration-ms: ${JWT_ACCESS_TOKEN_EXPIRATION_MS:3600000}
 
 app:
+  bank:
+    sandbox-enabled: ${BANK_SANDBOX_ENABLED:false}
   kafka:
     enabled: ${KAFKA_ENABLED:false}
+    sandbox-only: ${KAFKA_SANDBOX_ONLY:false}
     transaction-topic: ${KAFKA_TRANSACTION_TOPIC:finstack.transaction.events}
     fraud-topic: ${KAFKA_FRAUD_TOPIC:finstack.fraud.results}
     fraud-group: ${KAFKA_FRAUD_GROUP:finstack-fraud}

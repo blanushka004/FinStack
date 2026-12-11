@@ -26,7 +26,7 @@ class TransactionEventPublisherTest {
         TransactionOutbox outbox = mock(TransactionOutbox.class);
         FraudDetectionService fraudDetectionService = mock(FraudDetectionService.class);
         TransactionEventPublisher publisher = new TransactionEventPublisher(
-                new KafkaProperties(false, "finstack.transaction.events", "finstack.fraud.results"), outbox, fraudDetectionService
+                new KafkaProperties(false, "finstack.transaction.events", "finstack.fraud.results", false), outbox, fraudDetectionService
         );
 
         publisher.record(transaction(), TransactionEventType.TRANSACTION_CREATED);
@@ -39,7 +39,7 @@ class TransactionEventPublisherTest {
         TransactionOutbox outbox = mock(TransactionOutbox.class);
         FraudDetectionService fraudDetection = mock(FraudDetectionService.class);
         var publisher = new TransactionEventPublisher(
-                new KafkaProperties(true, "finstack.transaction.events", "finstack.fraud.results"), outbox, fraudDetection);
+                new KafkaProperties(true, "finstack.transaction.events", "finstack.fraud.results", false), outbox, fraudDetection);
         Transaction transaction = transaction();
 
         publisher.record(transaction, TransactionEventType.TRANSACTION_CREATED);

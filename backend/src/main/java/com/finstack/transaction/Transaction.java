@@ -138,6 +138,13 @@ public class Transaction {
         this.reference = reference;
     }
 
+    public void markBankPurchasePosted() {
+        if (!account.isBankManaged() || status != TransactionStatus.PENDING) {
+            throw new IllegalStateException("Only pending bank purchases can be posted");
+        }
+        status = TransactionStatus.COMPLETED;
+    }
+
     public void cancel() {
         status = TransactionStatus.CANCELLED;
     }

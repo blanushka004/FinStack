@@ -24,6 +24,7 @@ public record TransactionResponse(
         TransactionStatus status,
         String reference,
         OffsetDateTime createdAt,
+        boolean bankManaged,
         OffsetDateTime updatedAt
 ) {
     public static TransactionResponse from(Transaction transaction) {
@@ -42,6 +43,7 @@ public record TransactionResponse(
                 transaction.getStatus(),
                 transaction.getReference(),
                 transaction.getCreatedAt(),
+                transaction.getAccount().isBankManaged(),
                 transaction.getUpdatedAt()
         );
     }

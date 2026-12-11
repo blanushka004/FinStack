@@ -82,6 +82,8 @@ export function AccountActions({ account }: { account: Account }) {
     setDialog('edit')
   }
 
+  if (account.bankManaged) return <span className="mt-4 inline-block text-xs font-semibold text-brand">Sandbox bank sync · Read-only</span>
+
   if (!account.active) {
     return <span className="mt-4 inline-block text-xs font-medium text-slate-400">Inactive</span>
   }

@@ -38,7 +38,7 @@ public class TransactionEventPublisher {
                 transaction.getTransactionType(), transaction.getAmount(), transaction.getMerchant(),
                 transaction.getTransactionTime(), transaction.getStatus()
         );
-        if (properties.enabled()) {
+        if (properties.enabled() && (!properties.sandboxOnly() || transaction.getAccount().isBankManaged())) {
             outbox.enqueue(event);
             return;
         }

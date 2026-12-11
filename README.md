@@ -198,3 +198,10 @@ The per-process execution-policy option does not change the machine's persistent
 8. Inspect desktop/mobile views, validation/retry states, email delivery mode, and browser network/console. These are manual checks, not claimed by Maven or Vite.
 
 The fraud rules score large amount, odd-hour timing, and high account utilization. Scores 0–29 are low, 30–59 medium, 60–100 high. Delayed events for a transaction already cancelled are skipped. Assessment history may still include assessments created *before* cancellation. Kafka-enabled writes queue their events in the same database transaction. A separate relay retries broker failures. With Kafka disabled, the local fraud service runs after the financial write commits. Redis configuration exists but no Redis-backed feature is active. Add portfolio screenshots only after real browser QA.
+
+
+### Hosted bank sandbox
+
+Configure a TLS-enabled Kafka broker privately in Render, set `KAFKA_BOOTSTRAP_SERVERS`, and supply the provider's Spring Kafka security settings as Render secrets. Enable `BANK_SANDBOX_ENABLED=true`, `KAFKA_ENABLED=true`, and `KAFKA_SANDBOX_ONLY=true` on Render. Sandbox-only mode keeps manual transaction data off the hosted broker and continues evaluating manual transactions locally. Keep the transaction topic and its dead-letter topic private with short retention. Set `VITE_BANK_SANDBOX_ENABLED=true` in Vercel Production and redeploy the frontend.
+
+In a dedicated verified QA profile, connect a test account under **Accounts → Bank sync sandbox** and open **Transactions** in a second tab. Simulate a ₹1,200 purchase. Estimated available should drop from ₹10,000 to ₹8,800 while the purchase is pending. Once it posts, pending should clear and posted balance should show ₹8,800 without a browser reload.

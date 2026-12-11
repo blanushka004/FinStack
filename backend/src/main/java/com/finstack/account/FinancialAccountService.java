@@ -67,6 +67,7 @@ public class FinancialAccountService {
     public AccountResponse update(UUID accountId, AccountUpdateRequest request) {
         validateCreditLimit(request.accountType(), request.creditLimit());
         FinancialAccount account = lockOwnedAccount(accountId);
+        account.requireManualAccount();
         validateBalancePolicy(request.accountType(), account.getCurrentBalance(), request.creditLimit());
         account.update(
                 request.name(),
@@ -82,6 +83,7 @@ public class FinancialAccountService {
     @Transactional
     public void deactivate(UUID accountId) {
         FinancialAccount account = lockOwnedAccount(accountId);
+        account.requireManualAccount();
         account.deactivate();
         accountRepository.save(account);
     }

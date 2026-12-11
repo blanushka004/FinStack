@@ -55,6 +55,9 @@ public class FinancialAccount {
     @Column(nullable = false)
     private boolean active = true;
 
+    @Column(name = "bank_managed", nullable = false)
+    private boolean bankManaged;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
 
@@ -80,6 +83,23 @@ public class FinancialAccount {
         this.currency = currency;
         this.currentBalance = currentBalance;
         this.creditLimit = creditLimit;
+    }
+
+    public static FinancialAccount bankSandbox(User user) {
+        var account = new FinancialAccount(user, "Sandbox checking", AccountType.BANK_ACCOUNT,
+                "FinStack Sandbox", "INR", new BigDecimal("10000.00"), null);
+        account.bankManaged = true;
+        return account;
+    }
+
+    public boolean isBankManaged() {
+        return bankManaged;
+    }
+
+    public void requireManualAccount() {
+        if (bankManaged) {
+            throw new BankManagedAccountException();
+        }
     }
 
     @PrePersist

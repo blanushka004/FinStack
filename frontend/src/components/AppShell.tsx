@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Bell, CreditCard, LayoutDashboard, LogOut, Menu, PiggyBank, ShieldAlert, ShieldCheck, Tags, Wallet, X } from 'lucide-react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { BankSyncRefresh } from './BankSandbox'
 import { api } from '../lib/api'
 import { useAuth } from '../app/AuthContext'
 import type { Alert, Dashboard, Page } from '../types/api'
@@ -47,6 +48,7 @@ export function AppShell() {
   </aside>
 
   return <div className="min-h-screen bg-paper lg:flex">
+    <BankSyncRefresh />
     <div className="sticky top-0 hidden h-screen lg:block">{sidebar}</div>
     <button type="button" onClick={() => setMobileOpen(true)} aria-label="Open navigation" className="fixed left-4 top-4 z-40 rounded-lg border bg-white p-2 shadow-sm lg:hidden"><Menu size={20} /></button>
     {mobileOpen && <div className="fixed inset-0 z-50 lg:hidden"><button type="button" aria-label="Close navigation" onClick={() => setMobileOpen(false)} className="absolute inset-0 bg-slate-950/40" /><div className="relative h-full w-72 shadow-xl">{sidebar}<button type="button" aria-label="Close navigation" onClick={() => setMobileOpen(false)} className="absolute right-4 top-5"><X size={20} /></button></div></div>}

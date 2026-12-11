@@ -17,6 +17,12 @@ public class FinancialAccountExceptionHandler {
                 .body(new ApiError("ACCOUNT_NOT_FOUND", "Financial account was not found", Map.of()));
     }
 
+    @ExceptionHandler(BankManagedAccountException.class)
+    public ResponseEntity<ApiError> handleBankManagedAccount() {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ApiError("BANK_MANAGED_ACCOUNT", "Bank-synced accounts are read-only.", Map.of()));
+    }
+
     @ExceptionHandler(InvalidCreditLimitException.class)
     public ResponseEntity<ApiError> handleInvalidCreditLimit() {
         return ResponseEntity.badRequest()

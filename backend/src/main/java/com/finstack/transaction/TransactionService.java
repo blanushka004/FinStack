@@ -70,6 +70,7 @@ public class TransactionService {
         validateAmount(request.amount());
         User user = getAuthenticatedUser();
         FinancialAccount account = lockOwnedAccount(user, request.accountId());
+        account.requireManualAccount();
         ensureAccountIsActive(account);
         TransactionCategory category = resolveCategory(user, request.categoryId(), request.transactionType());
 
@@ -156,6 +157,7 @@ public class TransactionService {
         validateAmount(request.amount());
         User user = getAuthenticatedUser();
         Transaction transaction = lockOwnedTransaction(transactionId, user);
+        transaction.getAccount().requireManualAccount();
         OffsetDateTime originalTransactionTime = transaction.getTransactionTime();
         TransactionType originalTransactionType = transaction.getTransactionType();
         TransactionStatus originalStatus = transaction.getStatus();
@@ -165,6 +167,7 @@ public class TransactionService {
         );
         FinancialAccount originalAccount = lockedAccounts.get(originalAccountId);
         FinancialAccount updatedAccount = lockedAccounts.get(request.accountId());
+        updatedAccount.requireManualAccount();
         ensureAccountIsActive(updatedAccount);
         TransactionCategory category = resolveCategory(user, request.categoryId(), request.transactionType());
 
@@ -194,6 +197,7 @@ public class TransactionService {
     public void cancel(UUID transactionId) {
         User user = getAuthenticatedUser();
         Transaction transaction = lockOwnedTransaction(transactionId, user);
+        transaction.getAccount().requireManualAccount();
         FinancialAccount account = lockOwnedAccount(user, transaction.getAccount().getId());
 
         if (transaction.getStatus() != TransactionStatus.CANCELLED) {

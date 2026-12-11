@@ -5,6 +5,7 @@ import { api, message } from './lib/api'
 import { useAuth } from './app/AuthContext'
 import type { Account, Category, Dashboard } from './types/api'
 import { AccountCreate, CategoryCreate } from './components/CreateForms'
+import { BankSandbox } from './components/BankSandbox'
 import { AccountActions } from './components/AccountActions'
 import { EnhancedAuthPage, VerificationPending, VerifyEmailPage } from './components/AuthPages'
 import { ForgotPasswordPage, ResetPasswordPage } from './components/PasswordResetPages'
@@ -68,6 +69,7 @@ function Accounts() {
   const accounts = useQuery({ queryKey: ['accounts'], queryFn: () => api.get<Account[]>('/api/v1/accounts', { params: { active: true } }).then((response) => response.data) })
   return <section>
     <h2 className="mb-6 text-2xl font-bold">Accounts</h2>
+    <BankSandbox />
     <AccountCreate />
     {accounts.isLoading && <div className="h-40 animate-pulse rounded-2xl bg-slate-100" aria-label="Loading accounts" />}
     {accounts.error && <QueryError error={accounts.error} retry={() => void accounts.refetch()} />}
