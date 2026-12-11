@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { api, message } from '../lib/api'
 import { useAuth } from '../app/AuthContext'
 import { AuthFrame, authButton, authInput, authLink } from './AuthFrame'
+import { PasswordInput } from './AuthPages'
 
 const emailSchema = z.object({ email: z.string().trim().email('Enter a valid email address.').max(255) })
 const resetSchema = z.object({
@@ -72,9 +73,15 @@ export function ResetPasswordPage() {
       : expired ? <div role="alert" className="mt-4 text-sm text-rose-700">This reset link has expired. <Link to="/forgot-password" className="font-semibold underline">Request a new link</Link>.</div>
         : invalid || !token ? <div role="alert" className="mt-4 text-sm text-rose-700">This link is invalid or has already been used. <Link to="/forgot-password" className="font-semibold underline">Request a new link</Link>.</div>
         : <form onSubmit={submit} className="mt-5 space-y-4">
-          <label className="block text-sm font-medium">New password<input type="password" autoComplete="new-password" {...form.register('password')} className={authInput} /></label>
+          <div>
+            <label htmlFor="reset-password" className="block text-sm font-medium">New password</label>
+            <PasswordInput id="reset-password" autoComplete="new-password" binding={form.register('password')} />
+          </div>
           {form.formState.errors.password && <p role="alert" className="text-sm text-rose-600">{form.formState.errors.password.message}</p>}
-          <label className="block text-sm font-medium">Confirm new password<input type="password" autoComplete="new-password" {...form.register('confirmPassword')} className={authInput} /></label>
+          <div>
+            <label htmlFor="reset-confirm-password" className="block text-sm font-medium">Confirm new password</label>
+            <PasswordInput id="reset-confirm-password" autoComplete="new-password" binding={form.register('confirmPassword')} />
+          </div>
           {form.formState.errors.confirmPassword && <p role="alert" className="text-sm text-rose-600">{form.formState.errors.confirmPassword.message}</p>}
           {form.formState.errors.root && <p role="alert" className="text-sm text-rose-600">{form.formState.errors.root.message}</p>}
           <button disabled={form.formState.isSubmitting} className={authButton}>{form.formState.isSubmitting ? 'Updating…' : 'Update password'}</button>

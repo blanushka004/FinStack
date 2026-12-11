@@ -112,11 +112,11 @@ export function EnhancedAuthPage({ register = false }: { register?: boolean }) {
   )
 }
 
-function PasswordInput({ id, autoComplete, binding }: { id: string; autoComplete: string; binding: UseFormRegisterReturn }) {
+export function PasswordInput({ id, autoComplete, binding }: { id: string; autoComplete: string; binding: UseFormRegisterReturn }) {
   const [visible, setVisible] = useState(false)
   return <div className="relative">
     <input id={id} type={visible ? 'text' : 'password'} autoComplete={autoComplete} {...binding} className={authInput + ' pr-12'} />
-    <button type="button" onClick={() => setVisible(!visible)} aria-label={visible ? 'Hide password' : 'Show password'}
+    <button type="button" onClick={() => setVisible(!visible)} aria-label={visible ? 'Hide password' : 'Show password'} aria-pressed={visible}
       aria-controls={id} className="absolute inset-y-1 right-0 rounded-lg px-3 text-slate-600">
       {visible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
     </button>
