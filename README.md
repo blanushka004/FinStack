@@ -6,11 +6,11 @@ FinStack tracks accounts, transactions, budgets, and spending alerts in a React 
 
 ## Video demo
 
-**[Watch the FinStack walkthrough (1:32)](https://raw.githubusercontent.com/blanushka004/FinStack/main/docs/demo/walkthrough.mp4)** · [Download MP4](https://github.com/blanushka004/FinStack/raw/refs/heads/main/docs/demo/walkthrough.mp4)
+**[Watch the FinStack walkthrough (1:32)](https://cdn.jsdelivr.net/gh/blanushka004/FinStack@d0ec7a069991e86413f656b1046d905a0b70209b/docs/demo/walkthrough.mp4)** · [Download MP4](https://github.com/blanushka004/FinStack/raw/refs/heads/main/docs/demo/walkthrough.mp4)
 
 Simulate a purchase, set a monthly budget and review the risk assessment.
 
-<a href="https://raw.githubusercontent.com/blanushka004/FinStack/main/docs/demo/walkthrough.mp4"><img src="docs/demo/preview.jpg" alt="Play the FinStack demo (1:32)" width="540"></a>
+<a href="https://cdn.jsdelivr.net/gh/blanushka004/FinStack@d0ec7a069991e86413f656b1046d905a0b70209b/docs/demo/walkthrough.mp4"><img src="docs/demo/preview.jpg" alt="Play the FinStack demo (1:32)" width="540"></a>
 
 ## Project metrics
 
