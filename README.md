@@ -4,6 +4,17 @@ FinStack tracks accounts, transactions, budgets, and spending alerts in a React 
 
 [Open the hosted app](https://fin-stack-phi.vercel.app/) · [API and checks](#api-and-automated-checks) · [Deployment setup](#zero-cost-hosted-setup-neon--render--vercel)
 
+## Project metrics
+
+| Metric | Result |
+| --- | ---: |
+| [Transaction risk levels](backend/src/main/java/com/finstack/fraud/RiskLevel.java) | 3 (low, medium, high) |
+| Backend test suites in the recorded local run | 35 |
+| Tests passed | 120 of 120 |
+| Failures / errors / skipped | 0 / 0 / 0 |
+
+The test counts come from local Maven Surefire reports. The suite uses H2 for database tests. See [API and automated checks](#api-and-automated-checks) to rerun it and verify PostgreSQL separately.
+
 ## Architecture
 
 ```mermaid
