@@ -4,6 +4,14 @@ FinStack tracks accounts, transactions, budgets, and spending alerts in a React 
 
 [Open the hosted app](https://fin-stack-phi.vercel.app/) · [API and checks](#api-and-automated-checks) · [Deployment setup](#zero-cost-hosted-setup-neon--render--vercel)
 
+## Video demo
+
+**[Watch the FinStack walkthrough (1:32)](https://raw.githubusercontent.com/blanushka004/FinStack/main/docs/demo/walkthrough.mp4)** · [Download MP4](https://github.com/blanushka004/FinStack/raw/refs/heads/main/docs/demo/walkthrough.mp4)
+
+Simulate a purchase, set a monthly budget and review the risk assessment.
+
+<a href="https://raw.githubusercontent.com/blanushka004/FinStack/main/docs/demo/walkthrough.mp4"><img src="docs/demo/preview.jpg" alt="Play the FinStack demo (1:32)" width="540"></a>
+
 ## Project metrics
 
 | Metric | Result |
