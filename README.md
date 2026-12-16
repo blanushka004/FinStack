@@ -18,14 +18,19 @@ The test counts come from local Maven Surefire reports. The suite uses H2 for da
 ## Architecture
 
 ```mermaid
-flowchart LR
-    UI[React workspace] --> API[Spring Boot REST API]
-    API --> DB[(PostgreSQL)]
-    API --> Rules[Rule-based risk assessment]
-    DB --> Relay[Transaction outbox relay]
-    Relay --> Kafka[Optional Kafka]
-    Kafka --> Rules
+flowchart TD
+    UI["React workspace"] -->|HTTPS| API["Spring Boot REST API"]
+    API -->|Transactions and balances| DB[("PostgreSQL")]
+    API -->|Kafka disabled| Rules["Risk assessment rules"]
+    DB -->|Pending events| Relay["Outbox relay"]
+    Relay -->|Kafka enabled| Topic["Transaction topic"]
+    Topic --> Consumer["Risk consumer"]
+    Consumer -->|Deduplicate by event ID| Rules
+    Rules -->|Save assessments| DB
+    Consumer -.->|Exhausted retries| DLT["Dead-letter topic"]
 ```
+
+With Kafka disabled, the application evaluates risk locally. With Kafka enabled, the [transaction service](backend/src/main/java/com/finstack/transaction/TransactionService.java) saves each transaction and its event together. The [relay](backend/src/main/java/com/finstack/event/TransactionOutboxRelay.java) publishes committed events, and the [consumer](backend/src/main/java/com/finstack/fraud/FraudKafkaConsumer.java) handles redelivery. See [Kafka delivery and recovery](#kafka-delivery-and-recovery) for retry behavior.
 
 - **Balance integrity.** Transaction edits reverse the old balance effect and apply the new effect in one database transaction. Account locks coordinate concurrent writes.
 - **Retry safety.** Idempotency keys prevent repeated create requests from producing duplicate transactions.
