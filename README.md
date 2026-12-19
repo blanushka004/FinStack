@@ -4,6 +4,17 @@ FinStack tracks accounts, transactions, budgets, and spending alerts in a React 
 
 [Open the hosted app](https://fin-stack-phi.vercel.app/) · [API and checks](#api-and-automated-checks) · [Deployment setup](#zero-cost-hosted-setup-neon--render--vercel)
 
+## Engineering Highlights
+
+- **Event-driven architecture:** Optional Apache Kafka integration with a durable transactional outbox for reliable event delivery.
+- **Transactional integrity:** Atomic balance updates, pessimistic locking, and consistent transaction lifecycle management.
+- **Fault tolerance:** Exponential retry backoff, consumer deduplication, and dead-letter topic handling.
+- **Idempotency:** Persistent request keys prevent duplicate transactions and balance mutations.
+- **Fraud detection:** Rule-based risk assessment with three risk levels and automated alerts.
+- **Security:** JWT authentication, role-based authorization, email verification, and secure password recovery.
+- **Database lifecycle management:** Version-controlled PostgreSQL schema migrations using Flyway.
+- **Automated verification:** 120 tests passed across 35 backend test suites with zero failures, errors, or skipped tests.
+
 ## Video demo
 
 **[Watch the FinStack walkthrough (1:32)](https://cdn.jsdelivr.net/gh/blanushka004/FinStack@d0ec7a069991e86413f656b1046d905a0b70209b/docs/demo/walkthrough.mp4)** · [Download MP4](https://github.com/blanushka004/FinStack/raw/refs/heads/main/docs/demo/walkthrough.mp4)
